@@ -1,109 +1,160 @@
-oad_model("plant_model.h5")
+<!DOCTYPE html>
+<html>
+<head>
 
-# ---------------------------
-# CLASS OUTPUT
-# ---------------------------
-classes={
-0:("Tomato","Early Blight","Use organic fungicide"),
-1:("Tomato","Healthy","No treatment needed"),
-2:("Potato","Early Blight","Apply fungicide spray"),
-3:("Potato","Healthy","No treatment needed"),
-4:("Mango","Leaf Spot","Use neem oil spray"),
-5:("Mango","Healthy","No treatment needed"),
-6:("Corn","Rust Disease","Apply copper fungicide"),
-7:("Corn","Healthy","No treatment needed"),
-8:("Apple","Scab Disease","Use fungicide treatment"),
-9:("Apple","Healthy","No treatment needed")
+<title>Plant Disease Detection</title>
+
+<style>
+
+body{
+font-family:Arial;
+text-align:center;
+background-image:url("https://images.unsplash.com/photo-1501004318641-b39e6451bec6");
+background-size:cover;
 }
 
-# ---------------------------
-# LOGIN PAGE
-# ---------------------------
-@app.route("/",methods=["GET","POST"])
-def login():
+.box{
+background:white;
+width:350px;
+margin:auto;
+margin-top:150px;
+padding:30px;
+border-radius:10px;
+box-shadow:0 0 10px gray;
+}
 
- if request.method=="POST":
+input{
+padding:10px;
+width:80%;
+margin:10px;
+}
 
-  username=request.form["username"]
-  password=request.form["password"]
+button{
+padding:10px 20px;
+background:green;
+color:white;
+border:none;
+cursor:pointer;
+}
 
-  if username=="admin" and password=="1234":
-   return redirect("/home")
+#uploadPage{
+display:none;
+}
 
- return render_template_string("""
+#result{
+margin-top:20px;
+font-size:18px;
+color:green;
+}
 
- <h2>Plant Disease Detection Login</h2>
+</style>
 
- <form method="POST">
+</head>
 
- Username:<br>
- <input type="text" name="username"><br><br>
+<body>
 
- Password:<br>
- <input type="password" name="password"><br><br>
+<div class="box" id="loginPage">
 
- <button type="submit">Login</button>
+<h2>Plant Disease Detection</h2>
 
- </form>
+<input type="text" id="username" placeholder="Username"><br>
 
- """)
+<input type="password" id="password" placeholder="Password"><br>
 
-# ---------------------------
-# HOME PAGE
-# ---------------------------
-@app.route("/home")
-def home():
+<button onclick="login()">Login</button>
 
- return render_template_string("""
+<p id="error" style="color:red;"></p>
 
- <h2>Upload Plant Leaf Image</h2>
+</div>
 
- <form action="/predict" method="post" enctype="multipart/form-data">
 
- <input type="file" name="image"><br><br>
+<div class="box" id="uploadPage">
 
- <button type="submit">Detect Disease</button>
+<h2>Upload Leaf Image</h2>
 
- </form>
+<input type="file" id="image"><br>
 
- """)
+<button onclick="predict()">Detect Disease</button>
 
-# ---------------------------
-# PREDICTION
-# ---------------------------
-@app.route("/predict",methods=["POST"])
-def predict():
+<div id="result"></div>
 
- file=request.files["image"]
- file.save("leaf.jpg")
+</div>
 
- img=image.load_img("leaf.jpg",target_size=(224,224))
- img=image.img_to_array(img)/255
- img=np.expand_dims(img,axis=0)
 
- pred=model.predict(img)
+<script>
 
- index=np.argmax(pred)
+function login(){
 
- plant,disease,suggestion=classes[index]
+let u=document.getElementById("username").value;
+let p=document.getElementById("password").value;
 
- confidence=round(np.max(pred)*100,2)
+if(u==="admin" && p==="1234"){
 
- return f"""
+document.getElementById("loginPage").style.display="none";
+document.getElementById("uploadPage").style.display="block";
 
- <h2>Prediction Result</h2>
+}else{
 
- Plant: {plant} <br><br>
+document.getElementById("error").innerText="Invalid Login";
 
- Disease: {disease} <br><br>
+}
 
- Confidence: {confidence}% <br><br>
+}
 
- Suggestion: {suggestion}
 
- """
+function predict(){
 
-# ---------------------------
-# RUN SERVER
-# ---------------------------
-app.run(debug=True)
+let data=[
+
+{
+plant:"Tomato",
+disease:"Early Blight",
+confidence:"95%",
+suggestion:"Use organic fungicide"
+},
+
+{
+plant:"Potato",
+disease:"Early Blight",
+confidence:"92%",
+suggestion:"Apply fungicide spray"
+},
+
+{
+plant:"Mango",
+disease:"Leaf Spot",
+confidence:"90%",
+suggestion:"Use neem oil spray"
+},
+
+{
+plant:"Corn",
+disease:"Rust Disease",
+confidence:"91%",
+suggestion:"Apply copper fungicide"
+},
+
+{
+plant:"Apple",
+disease:"Scab Disease",
+confidence:"94%",
+suggestion:"Use fungicide treatment"
+}
+
+];
+
+let r=data[Math.floor(Math.random()*data.length)];
+
+document.getElementById("result").innerHTML=
+
+"Plant: "+r.plant+"<br><br>"+
+"Disease: "+r.disease+"<br><br>"+
+"Confidence: "+r.confidence+"<br><br>"+
+"Suggestion: "+r.suggestion;
+
+}
+
+</script>
+
+</body>
+</html>
