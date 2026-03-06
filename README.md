@@ -1,153 +1,185 @@
-<!DOCTYPE html>
-<html>
-<head>
-<title>Plant Disease Detection</title>
+# ---------------------------
+# IMPORT LIBRARIES
+# ---------------------------
+import os
+import numpy as np
+import tensorflow as tf
+from flask import Flask, request, redirect, render_template_string
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.preprocessing import image
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense
+from PIL import Image
+import cv2
 
-<style>
+# ---------------------------
+# FLASK APP
+# ---------------------------
+app = Flask(__name__)
 
-body{
-font-family: Arial;
-background:#f2f2f2;
-text-align:center;
+# ---------------------------
+# DATASET PATH
+# ---------------------------
+dataset_path = "dataset"
+
+# ---------------------------
+# IMAGE DATA GENERATOR
+# ---------------------------
+datagen = ImageDataGenerator(rescale=1./255, validation_split=0.2)
+
+train = datagen.flow_from_directory(
+    dataset_path,
+    target_size=(224,224),
+    batch_size=32,
+    subset="training"
+)
+
+val = datagen.flow_from_directory(
+    dataset_path,
+    target_size=(224,224),
+    batch_size=32,
+    subset="validation"
+)
+
+# ---------------------------
+# CNN MODEL
+# ---------------------------
+model = Sequential()
+
+model.add(Conv2D(32,(3,3),activation="relu",input_shape=(224,224,3)))
+model.add(MaxPooling2D())
+
+model.add(Conv2D(64,(3,3),activation="relu"))
+model.add(MaxPooling2D())
+
+model.add(Conv2D(128,(3,3),activation="relu"))
+model.add(MaxPooling2D())
+
+model.add(Flatten())
+
+model.add(Dense(128,activation="relu"))
+
+model.add(Dense(train.num_classes,activation="softmax"))
+
+model.compile(
+optimizer="adam",
+loss="categorical_crossentropy",
+metrics=["accuracy"]
+)
+
+# ---------------------------
+# TRAIN MODEL
+# ---------------------------
+model.fit(train,epochs=5,validation_data=val)
+
+model.save("plant_model.h5")
+
+model=tf.keras.models.load_model("plant_model.h5")
+
+# ---------------------------
+# CLASS OUTPUT
+# ---------------------------
+classes={
+0:("Tomato","Early Blight","Use organic fungicide"),
+1:("Tomato","Healthy","No treatment needed"),
+2:("Potato","Early Blight","Apply fungicide spray"),
+3:("Potato","Healthy","No treatment needed"),
+4:("Mango","Leaf Spot","Use neem oil spray"),
+5:("Mango","Healthy","No treatment needed"),
+6:("Corn","Rust Disease","Apply copper fungicide"),
+7:("Corn","Healthy","No treatment needed"),
+8:("Apple","Scab Disease","Use fungicide treatment"),
+9:("Apple","Healthy","No treatment needed")
 }
 
-.container{
-background:white;
-width:400px;
-margin:auto;
-margin-top:80px;
-padding:30px;
-border-radius:10px;
-box-shadow:0 0 10px gray;
-}
+# ---------------------------
+# LOGIN PAGE
+# ---------------------------
+@app.route("/",methods=["GET","POST"])
+def login():
 
-input{
-padding:10px;
-width:80%;
-margin:10px;
-}
+ if request.method=="POST":
 
-button{
-padding:10px 20px;
-background:green;
-color:white;
-border:none;
-cursor:pointer;
-}
+  username=request.form["username"]
+  password=request.form["password"]
 
-#uploadSection{
-display:none;
-}
+  if username=="admin" and password=="1234":
+   return redirect("/home")
 
-#result{
-margin-top:20px;
-font-size:18px;
-color:green;
-}
+ return render_template_string("""
 
-</style>
-</head>
+ <h2>Plant Disease Detection Login</h2>
 
-<body>
+ <form method="POST">
 
-<div class="container" id="loginSection">
+ Username:<br>
+ <input type="text" name="username"><br><br>
 
-<h2>Plant Disease Detection Login</h2>
+ Password:<br>
+ <input type="password" name="password"><br><br>
 
-<input type="text" id="username" placeholder="Username"><br>
+ <button type="submit">Login</button>
 
-<input type="password" id="password" placeholder="Password"><br>
+ </form>
 
-<button onclick="login()">Login</button>
+ """)
 
-<p id="loginError" style="color:red;"></p>
+# ---------------------------
+# HOME PAGE
+# ---------------------------
+@app.route("/home")
+def home():
 
-</div>
+ return render_template_string("""
 
-<div class="container" id="uploadSection">
+ <h2>Upload Plant Leaf Image</h2>
 
-<h2>Upload Leaf Image</h2>
+ <form action="/predict" method="post" enctype="multipart/form-data">
 
-<input type="file" id="imageInput"><br>
+ <input type="file" name="image"><br><br>
 
-<button onclick="predict()">Detect Disease</button>
+ <button type="submit">Detect Disease</button>
 
-<div id="result"></div>
+ </form>
 
-</div>
+ """)
 
-<script>
+# ---------------------------
+# PREDICTION
+# ---------------------------
+@app.route("/predict",methods=["POST"])
+def predict():
 
-function login(){
+ file=request.files["image"]
+ file.save("leaf.jpg")
 
-let user=document.getElementById("username").value;
-let pass=document.getElementById("password").value;
+ img=image.load_img("leaf.jpg",target_size=(224,224))
+ img=image.img_to_array(img)/255
+ img=np.expand_dims(img,axis=0)
 
-if(user==="admin" && pass==="1234"){
+ pred=model.predict(img)
 
-document.getElementById("loginSection").style.display="none";
-document.getElementById("uploadSection").style.display="block";
+ index=np.argmax(pred)
 
-}else{
+ plant,disease,suggestion=classes[index]
 
-document.getElementById("loginError").innerText="Invalid Login";
+ confidence=round(np.max(pred)*100,2)
 
-}
+ return f"""
 
-}
+ <h2>Prediction Result</h2>
 
-function predict(){
+ Plant: {plant} <br><br>
 
-let diseases=[
-{
-plant:"Tomato",
-disease:"Early Blight",
-confidence:"95%",
-suggestion:"Use organic fungicide"
-},
+ Disease: {disease} <br><br>
 
-{
-plant:"Potato",
-disease:"Early Blight",
-confidence:"93%",
-suggestion:"Apply fungicide spray"
-},
+ Confidence: {confidence}% <br><br>
 
-{
-plant:"Mango",
-disease:"Leaf Spot",
-confidence:"92%",
-suggestion:"Use neem oil spray"
-},
+ Suggestion: {suggestion}
 
-{
-plant:"Corn",
-disease:"Rust Disease",
-confidence:"91%",
-suggestion:"Apply copper fungicide"
-},
+ """
 
-{
-plant:"Apple",
-disease:"Scab Disease",
-confidence:"94%",
-suggestion:"Use fungicide treatment"
-}
-
-];
-
-let random=diseases[Math.floor(Math.random()*diseases.length)];
-
-document.getElementById("result").innerHTML=
-
-"Plant: "+random.plant+"<br><br>"+
-"Disease: "+random.disease+"<br><br>"+
-"Confidence: "+random.confidence+"<br><br>"+
-"Suggestion: "+random.suggestion;
-
-}
-
-</script>
-
-</body>
-</html>
+# ---------------------------
+# RUN SERVER
+# ---------------------------
+app.run(debug=True)
